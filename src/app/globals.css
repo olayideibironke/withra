@@ -1,26 +1,273 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/**
+ * WITHRA web design system.
+ *
+ * Visual direction:
+ * warm, human, quiet and premium.
+ *
+ * The product deliberately avoids the standard blue/purple messenger palette.
+ * Its signature accent is a refined clay-coral supported by warm porcelain
+ * surfaces, mineral ink and restrained eucalyptus status tones.
+ *
+ * IMPORTANT:
+ * Existing application components still reference `violet-*` Tailwind utilities.
+ * Those token names are temporarily retained as compatibility aliases while their
+ * actual values now represent the WITHRA clay-coral brand family.
+ *
+ * We can rename component utilities gradually later without destabilising the UI.
+ */
+
+@theme {
+  /* ============================================================
+     WITHRA SIGNATURE
+     Legacy `violet` names are compatibility aliases only.
+     There is no violet in the actual palette.
+     ============================================================ */
+
+  --color-violet-50: #fdf3f0;
+  --color-violet-100: #f9e3dd;
+  --color-violet-200: #f2c8be;
+  --color-violet-300: #e9a396;
+  --color-violet-400: #dc7969;
+  --color-violet-500: #c95745;
+  --color-violet-600: #b74736;
+  --color-violet-700: #94382c;
+
+  /* Canonical WITHRA brand aliases for new code. */
+  --color-withra-50: #fdf3f0;
+  --color-withra-100: #f9e3dd;
+  --color-withra-200: #f2c8be;
+  --color-withra-300: #e9a396;
+  --color-withra-400: #dc7969;
+  --color-withra-500: #c95745;
+  --color-withra-600: #b74736;
+  --color-withra-700: #94382c;
+
+  /* ============================================================
+     WARM MINERAL NEUTRALS
+     ============================================================ */
+
+  --color-ink-25: #fdfbf8;
+  --color-ink-50: #f8f5f1;
+  --color-ink-100: #eee9e3;
+  --color-ink-150: #e2dbd3;
+  --color-ink-200: #cfc6bc;
+  --color-ink-300: #a89e94;
+  --color-ink-400: #837970;
+  --color-ink-500: #655d57;
+  --color-ink-600: #4a4540;
+  --color-ink-700: #363330;
+  --color-ink-800: #272624;
+  --color-ink-900: #191c1d;
+
+  /* ============================================================
+     SURFACES
+     ============================================================ */
+
+  --color-surface: #fffdfb;
+  --color-canvas: #f7f3ee;
+  --color-sunken: #efeae4;
+
+  /* Slightly richer surfaces available to new components. */
+  --color-panel: #fbf8f4;
+  --color-elevated: #ffffff;
+
+  /* ============================================================
+     SECONDARY / STATUS
+     Eucalyptus is deliberately restrained and never competes
+     with the WITHRA signature accent.
+     ============================================================ */
+
+  --color-success-50: #f1f7f4;
+  --color-success-100: #e2eee9;
+  --color-success-500: #557a6f;
+  --color-success-600: #45675e;
+
+  --color-warning-50: #fdf7eb;
+  --color-warning-100: #f8ecd3;
+  --color-warning-600: #8b611d;
+
+  --color-danger-50: #fdf2ef;
+  --color-danger-100: #f8dfda;
+  --color-danger-500: #c95745;
+  --color-danger-600: #aa4033;
+
+  /* ============================================================
+     TYPE SCALE
+     ============================================================ */
+
+  --text-micro: 0.6875rem;
+  --text-micro--line-height: 0.875rem;
+
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1rem;
+
+  --text-footnote: 0.8125rem;
+  --text-footnote--line-height: 1.125rem;
+
+  --text-callout: 0.875rem;
+  --text-callout--line-height: 1.25rem;
+
+  /* ============================================================
+     RADII
+     ============================================================ */
+
+  --radius-card: 1.125rem;
+  --radius-field: 0.875rem;
+
+  /* ============================================================
+     APP VIEWPORT
+     ============================================================ */
+
+  --app-height: 100dvh;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/* ==============================================================
+   BASE
+   ============================================================== */
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    background-color: var(--color-canvas);
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--color-canvas);
+    color: var(--color-ink-900);
+
+    font-family:
+      var(--font-sans),
+      Inter,
+      ui-sans-serif,
+      system-ui,
+      -apple-system,
+      BlinkMacSystemFont,
+      "Segoe UI",
+      sans-serif;
+
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection {
+    background-color: var(--color-withra-100);
+    color: var(--color-ink-900);
+  }
+
+  /**
+   * Mouse users do not receive a focus ring.
+   * Keyboard users always receive a visible brand-consistent ring.
+   */
+  :focus-visible {
+    outline: 2px solid var(--color-withra-400);
+    outline-offset: 3px;
+    border-radius: 5px;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+    color: var(--color-ink-900);
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+  }
+
+  button {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+
+/* ==============================================================
+   UTILITIES
+   ============================================================== */
+
+@layer utilities {
+  /**
+   * Visible only to screen readers until focused.
+   */
+  .sr-only-focusable:not(:focus):not(:focus-within) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /**
+   * Thin warm-neutral scrollbars.
+   */
+  .scrollbar-slim {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-ink-200) transparent;
+  }
+
+  .scrollbar-slim::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  .scrollbar-slim::-webkit-scrollbar-thumb {
+    background-color: var(--color-ink-200);
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background-clip: content-box;
+  }
+
+  .scrollbar-slim::-webkit-scrollbar-thumb:hover {
+    background-color: var(--color-ink-300);
+  }
+
+  .scrollbar-slim::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  /**
+   * Optional premium surface utilities for the redesigned messenger.
+   */
+  .withra-surface {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-ink-150);
+  }
+
+  .withra-soft-surface {
+    background-color: var(--color-panel);
+    border: 1px solid var(--color-ink-100);
+  }
+
+  .withra-hairline {
+    border-color: var(--color-ink-150);
+  }
 }
