@@ -12,7 +12,12 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 
 import { BrandLockup } from "@/components/Brand";
-import { Banner, Button, Spinner, TextField } from "@/components/ui";
+import {
+  Banner,
+  Button,
+  Spinner,
+  TextField,
+} from "@/components/ui";
 import { useSession } from "@/lib/session";
 import { getSupabase } from "@/lib/supabase";
 import type { Profile } from "@/lib/types";
@@ -28,42 +33,77 @@ import {
 const MINIMUM_PASSWORD_LENGTH = 8;
 
 export function AuthScreen() {
-  const [mode, setMode] = useState<"sign-in" | "sign-up">("sign-in");
+  const [mode, setMode] = useState<
+    "sign-in" | "sign-up"
+  >("sign-in");
 
   return (
     <div className="grid h-full place-items-center overflow-y-auto px-5 py-10">
       <div className="w-full max-w-sm">
-        <Link href="/" aria-label="WITHRA home">
+        <Link
+          href="/"
+          aria-label="WITHRA home"
+        >
           <BrandLockup size={36} />
         </Link>
 
         {mode === "sign-in" ? (
-          <SignInForm onSwitch={() => setMode("sign-up")} />
+          <SignInForm
+            onSwitch={() =>
+              setMode("sign-up")
+            }
+          />
         ) : (
-          <SignUpForm onSwitch={() => setMode("sign-in")} />
+          <SignUpForm
+            onSwitch={() =>
+              setMode("sign-in")
+            }
+          />
         )}
       </div>
     </div>
   );
 }
 
-function SignInForm({ onSwitch }: { onSwitch: () => void }) {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [reveal, setReveal] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
-  const [emailError, setEmailError] = useState<string | null>(null);
-  const [passwordError, setPasswordError] = useState<string | null>(null);
+/* -------------------------------------------------------------------------- */
+/* Sign in                                                                    */
+/* -------------------------------------------------------------------------- */
 
-  const submit = async (event: React.FormEvent) => {
+function SignInForm({
+  onSwitch,
+}: {
+  onSwitch: () => void;
+}) {
+  const [email, setEmail] =
+    useState("");
+  const [password, setPassword] =
+    useState("");
+  const [reveal, setReveal] =
+    useState(false);
+  const [submitting, setSubmitting] =
+    useState(false);
+
+  const [formError, setFormError] =
+    useState<string | null>(null);
+  const [emailError, setEmailError] =
+    useState<string | null>(null);
+  const [
+    passwordError,
+    setPasswordError,
+  ] = useState<string | null>(null);
+
+  const submit = async (
+    event: React.FormEvent
+  ) => {
     event.preventDefault();
 
     if (submitting) {
       return;
     }
 
-    const cleanEmail = email.trim().toLowerCase();
+    const cleanEmail = email
+      .trim()
+      .toLowerCase();
 
     setFormError(null);
     setEmailError(null);
@@ -72,12 +112,16 @@ function SignInForm({ onSwitch }: { onSwitch: () => void }) {
     let invalid = false;
 
     if (!cleanEmail) {
-      setEmailError("Enter your email address.");
+      setEmailError(
+        "Enter your email address."
+      );
       invalid = true;
     }
 
     if (!password) {
-      setPasswordError("Enter your password.");
+      setPasswordError(
+        "Enter your password."
+      );
       invalid = true;
     }
 
@@ -87,19 +131,26 @@ function SignInForm({ onSwitch }: { onSwitch: () => void }) {
 
     setSubmitting(true);
 
-    const { error } = await getSupabase().auth.signInWithPassword({
-      email: cleanEmail,
-      password,
-    });
+    const { error } =
+      await getSupabase().auth.signInWithPassword(
+        {
+          email: cleanEmail,
+          password,
+        }
+      );
 
     if (error) {
       setSubmitting(false);
 
-      // Supabase does not distinguish a wrong password from an unknown address,
-      // and neither do we — confirming which emails have accounts would leak who
-      // is on WITHRA.
+      /**
+       * Supabase intentionally does not distinguish a wrong password from an
+       * unknown address. WITHRA keeps that ambiguity instead of confirming
+       * whether a specific email belongs to an account.
+       */
       setFormError(
-        error.message.toLowerCase().includes("invalid login")
+        error.message
+          .toLowerCase()
+          .includes("invalid login")
           ? "That email and password do not match an account."
           : error.message
       );
@@ -107,21 +158,37 @@ function SignInForm({ onSwitch }: { onSwitch: () => void }) {
       return;
     }
 
-    // The session provider takes over from here. `submitting` stays set so the
-    // button cannot be pressed twice during the transition.
+    /**
+     * The session provider takes over from here.
+     *
+     * `submitting` stays true during the transition so the button cannot be
+     * pressed twice.
+     */
   };
 
   return (
-    <form onSubmit={submit} className="mt-8 flex flex-col gap-5" noValidate>
+    <form
+      onSubmit={submit}
+      className="mt-8 flex flex-col gap-5"
+      noValidate
+    >
       <div className="flex flex-col gap-2">
-        <h1 className="text-3xl text-ink-900">Welcome back.</h1>
+        <h1 className="text-3xl text-ink-900">
+          Welcome back.
+        </h1>
 
         <p className="text-[0.9375rem] text-ink-500">
-          Sign in to pick up your conversations.
+          Sign in to pick up your
+          conversations.
         </p>
       </div>
 
-      {formError ? <Banner tone="error" message={formError} /> : null}
+      {formError ? (
+        <Banner
+          tone="error"
+          message={formError}
+        />
+      ) : null}
 
       <TextField
         label="Email"
@@ -140,10 +207,16 @@ function SignInForm({ onSwitch }: { onSwitch: () => void }) {
 
       <TextField
         label="Password"
-        type={reveal ? "text" : "password"}
+        type={
+          reveal
+            ? "text"
+            : "password"
+        }
         value={password}
         onChange={(event) => {
-          setPassword(event.target.value);
+          setPassword(
+            event.target.value
+          );
           setPasswordError(null);
         }}
         error={passwordError}
@@ -152,23 +225,39 @@ function SignInForm({ onSwitch }: { onSwitch: () => void }) {
         trailing={
           <button
             type="button"
-            onClick={() => setReveal((current) => !current)}
-            aria-label={reveal ? "Hide password" : "Show password"}
-            className="rounded-md px-1 text-caption font-semibold text-violet-600"
+            onClick={() =>
+              setReveal(
+                (current) =>
+                  !current
+              )
+            }
+            aria-label={
+              reveal
+                ? "Hide password"
+                : "Show password"
+            }
+            className="rounded-md px-1 text-caption font-semibold text-withra-600"
           >
-            {reveal ? "Hide" : "Show"}
+            {reveal
+              ? "Hide"
+              : "Show"}
           </button>
         }
       />
 
-      <Button label="Sign in" type="submit" busy={submitting} fullWidth />
+      <Button
+        label="Sign in"
+        type="submit"
+        busy={submitting}
+        fullWidth
+      />
 
       <p className="text-center text-footnote text-ink-500">
         New to WITHRA?{" "}
         <button
           type="button"
           onClick={onSwitch}
-          className="rounded-md font-semibold text-violet-600 underline-offset-2 hover:underline"
+          className="rounded-md font-semibold text-withra-600 underline-offset-2 hover:underline"
         >
           Create an account
         </button>
@@ -177,27 +266,56 @@ function SignInForm({ onSwitch }: { onSwitch: () => void }) {
   );
 }
 
-function SignUpForm({ onSwitch }: { onSwitch: () => void }) {
-  const [displayName, setDisplayName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [reveal, setReveal] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [nameError, setNameError] = useState<string | null>(null);
-  const [emailError, setEmailError] = useState<string | null>(null);
-  const [passwordError, setPasswordError] = useState<string | null>(null);
+/* -------------------------------------------------------------------------- */
+/* Sign up                                                                    */
+/* -------------------------------------------------------------------------- */
 
-  const submit = async (event: React.FormEvent) => {
+function SignUpForm({
+  onSwitch,
+}: {
+  onSwitch: () => void;
+}) {
+  const [
+    displayName,
+    setDisplayName,
+  ] = useState("");
+  const [email, setEmail] =
+    useState("");
+  const [password, setPassword] =
+    useState("");
+  const [reveal, setReveal] =
+    useState(false);
+  const [submitting, setSubmitting] =
+    useState(false);
+
+  const [formError, setFormError] =
+    useState<string | null>(null);
+  const [notice, setNotice] =
+    useState<string | null>(null);
+  const [nameError, setNameError] =
+    useState<string | null>(null);
+  const [emailError, setEmailError] =
+    useState<string | null>(null);
+  const [
+    passwordError,
+    setPasswordError,
+  ] = useState<string | null>(null);
+
+  const submit = async (
+    event: React.FormEvent
+  ) => {
     event.preventDefault();
 
     if (submitting) {
       return;
     }
 
-    const cleanName = displayName.trim();
-    const cleanEmail = email.trim().toLowerCase();
+    const cleanName =
+      displayName.trim();
+
+    const cleanEmail = email
+      .trim()
+      .toLowerCase();
 
     setFormError(null);
     setNotice(null);
@@ -208,20 +326,37 @@ function SignUpForm({ onSwitch }: { onSwitch: () => void }) {
     let invalid = false;
 
     if (!cleanName) {
-      setNameError("Enter the name you want people to see.");
+      setNameError(
+        "Enter the name you want people to see."
+      );
       invalid = true;
-    } else if (cleanName.length > 50) {
-      setNameError("Names can be up to 50 characters.");
+    } else if (
+      cleanName.length > 50
+    ) {
+      setNameError(
+        "Names can be up to 50 characters."
+      );
       invalid = true;
     }
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      setEmailError("Enter a valid email address.");
+    if (
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
+        cleanEmail
+      )
+    ) {
+      setEmailError(
+        "Enter a valid email address."
+      );
       invalid = true;
     }
 
-    if (password.length < MINIMUM_PASSWORD_LENGTH) {
-      setPasswordError(`Use at least ${MINIMUM_PASSWORD_LENGTH} characters.`);
+    if (
+      password.length <
+      MINIMUM_PASSWORD_LENGTH
+    ) {
+      setPasswordError(
+        `Use at least ${MINIMUM_PASSWORD_LENGTH} characters.`
+      );
       invalid = true;
     }
 
@@ -231,11 +366,19 @@ function SignUpForm({ onSwitch }: { onSwitch: () => void }) {
 
     setSubmitting(true);
 
-    const { data, error } = await getSupabase().auth.signUp({
-      email: cleanEmail,
-      password,
-      options: { data: { display_name: cleanName } },
-    });
+    const { data, error } =
+      await getSupabase().auth.signUp(
+        {
+          email: cleanEmail,
+          password,
+          options: {
+            data: {
+              display_name:
+                cleanName,
+            },
+          },
+        }
+      );
 
     if (error) {
       setSubmitting(false);
@@ -243,11 +386,15 @@ function SignUpForm({ onSwitch }: { onSwitch: () => void }) {
       return;
     }
 
-    // No session means the project requires email confirmation. Say so plainly
-    // rather than leaving a screen that looks like it failed.
+    /**
+     * No session means the Supabase project requires email confirmation.
+     * Say so plainly instead of leaving the user on a screen that looks like
+     * signup silently failed.
+     */
     if (!data.session) {
       setSubmitting(false);
       setPassword("");
+
       setNotice(
         `Your account is created. Confirm your email at ${cleanEmail}, then sign in.`
       );
@@ -255,22 +402,37 @@ function SignUpForm({ onSwitch }: { onSwitch: () => void }) {
   };
 
   return (
-    <form onSubmit={submit} className="mt-8 flex flex-col gap-5" noValidate>
+    <form
+      onSubmit={submit}
+      className="mt-8 flex flex-col gap-5"
+      noValidate
+    >
       <div className="flex flex-col gap-2">
-        <h1 className="text-3xl text-ink-900">Create your account.</h1>
+        <h1 className="text-3xl text-ink-900">
+          Create your account.
+        </h1>
 
         <p className="text-[0.9375rem] text-ink-500">
-          A messenger for real conversations between people.
+          A messenger for real
+          conversations between people.
         </p>
       </div>
 
-      {formError ? <Banner tone="error" message={formError} /> : null}
+      {formError ? (
+        <Banner
+          tone="error"
+          message={formError}
+        />
+      ) : null}
 
       {notice ? (
         <Banner
           tone="success"
           message={notice}
-          action={{ label: "Go to sign in", onClick: onSwitch }}
+          action={{
+            label: "Go to sign in",
+            onClick: onSwitch,
+          }}
         />
       ) : null}
 
@@ -278,7 +440,9 @@ function SignUpForm({ onSwitch }: { onSwitch: () => void }) {
         label="Name"
         value={displayName}
         onChange={(event) => {
-          setDisplayName(event.target.value);
+          setDisplayName(
+            event.target.value
+          );
           setNameError(null);
         }}
         error={nameError}
@@ -293,7 +457,9 @@ function SignUpForm({ onSwitch }: { onSwitch: () => void }) {
         type="email"
         value={email}
         onChange={(event) => {
-          setEmail(event.target.value);
+          setEmail(
+            event.target.value
+          );
           setEmailError(null);
         }}
         error={emailError}
@@ -305,10 +471,16 @@ function SignUpForm({ onSwitch }: { onSwitch: () => void }) {
 
       <TextField
         label="Password"
-        type={reveal ? "text" : "password"}
+        type={
+          reveal
+            ? "text"
+            : "password"
+        }
         value={password}
         onChange={(event) => {
-          setPassword(event.target.value);
+          setPassword(
+            event.target.value
+          );
           setPasswordError(null);
         }}
         error={passwordError}
@@ -318,20 +490,39 @@ function SignUpForm({ onSwitch }: { onSwitch: () => void }) {
         trailing={
           <button
             type="button"
-            onClick={() => setReveal((current) => !current)}
-            aria-label={reveal ? "Hide password" : "Show password"}
-            className="rounded-md px-1 text-caption font-semibold text-violet-600"
+            onClick={() =>
+              setReveal(
+                (current) =>
+                  !current
+              )
+            }
+            aria-label={
+              reveal
+                ? "Hide password"
+                : "Show password"
+            }
+            className="rounded-md px-1 text-caption font-semibold text-withra-600"
           >
-            {reveal ? "Hide" : "Show"}
+            {reveal
+              ? "Hide"
+              : "Show"}
           </button>
         }
       />
 
-      <Button label="Create account" type="submit" busy={submitting} fullWidth />
+      <Button
+        label="Create account"
+        type="submit"
+        busy={submitting}
+        fullWidth
+      />
 
       <p className="text-caption leading-relaxed text-ink-400">
-        Conversations on WITHRA are private between their members. AI is never
-        part of a conversation unless you choose to add it.
+        Conversations on WITHRA are
+        private between their members.
+        AI is never part of a
+        conversation unless you choose
+        to add it.
       </p>
 
       <p className="text-center text-footnote text-ink-500">
@@ -339,7 +530,7 @@ function SignUpForm({ onSwitch }: { onSwitch: () => void }) {
         <button
           type="button"
           onClick={onSwitch}
-          className="rounded-md font-semibold text-violet-600 underline-offset-2 hover:underline"
+          className="rounded-md font-semibold text-withra-600 underline-offset-2 hover:underline"
         >
           Sign in
         </button>
@@ -348,70 +539,150 @@ function SignUpForm({ onSwitch }: { onSwitch: () => void }) {
   );
 }
 
+/* -------------------------------------------------------------------------- */
+/* Username onboarding                                                        */
+/* -------------------------------------------------------------------------- */
+
 /**
- * Username onboarding: the one step between having an account and using the
- * product. Availability is checked as you type, but the unique index decides at
- * claim time — so a failed check never blocks the attempt.
+ * The one step between having an account and entering WITHRA.
+ *
+ * Availability is checked as the user types through the database RPC created in
+ * migration 010.
+ *
+ * The availability result improves UX, but the case-insensitive unique database
+ * index remains the final authority when the username is actually claimed.
  */
 export function UsernameOnboarding() {
-  const { userId, profile, applyProfile, signOut } = useSession();
+  const {
+    userId,
+    profile,
+    applyProfile,
+    signOut,
+  } = useSession();
 
-  const [username, setUsername] = useState("");
-  const [availability, setAvailability] = useState<
-    "idle" | "checking" | "available" | "taken" | "unknown"
+  const [username, setUsername] =
+    useState("");
+
+  const [
+    availability,
+    setAvailability,
+  ] = useState<
+    | "idle"
+    | "checking"
+    | "available"
+    | "taken"
+    | "unknown"
   >("idle");
-  const [claiming, setClaiming] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+
+  const [claiming, setClaiming] =
+    useState(false);
+
+  const [error, setError] =
+    useState<string | null>(null);
 
   const checkRef = useRef(0);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const ruleError = username.length > 0 ? validateUsername(username) : null;
+  const timerRef =
+    useRef<ReturnType<
+      typeof setTimeout
+    > | null>(null);
 
-  const handleChange = (raw: string) => {
-    const next = sanitiseUsernameInput(raw);
+  const ruleError =
+    username.length > 0
+      ? validateUsername(username)
+      : null;
+
+  const handleChange = (
+    raw: string
+  ) => {
+    const next =
+      sanitiseUsernameInput(raw);
 
     setUsername(next);
     setError(null);
 
     if (timerRef.current) {
-      clearTimeout(timerRef.current);
+      clearTimeout(
+        timerRef.current
+      );
     }
 
-    if (next.length < USERNAME_MIN_LENGTH || validateUsername(next)) {
+    /**
+     * Incrementing the check id immediately invalidates any older request that
+     * may still be in flight.
+     */
+    const checkId =
+      checkRef.current + 1;
+
+    checkRef.current = checkId;
+
+    if (
+      next.length <
+        USERNAME_MIN_LENGTH ||
+      validateUsername(next)
+    ) {
       setAvailability("idle");
       return;
     }
 
     setAvailability("checking");
 
-    const checkId = checkRef.current + 1;
-    checkRef.current = checkId;
+    timerRef.current =
+      setTimeout(async () => {
+        /**
+         * Migration 010 exposes a narrow availability RPC.
+         *
+         * This is preferable to querying profiles directly because the database
+         * itself performs the same normalized, case-insensitive comparison used
+         * by the unique username rule.
+         */
+        const {
+          data,
+          error: lookupError,
+        } = await getSupabase().rpc(
+          "is_username_available",
+          {
+            requested_username:
+              next,
+          }
+        );
 
-    timerRef.current = setTimeout(async () => {
-      const { data, error: lookupError } = await getSupabase()
-        .from("profiles")
-        .select("id")
-        .eq("username", next)
-        .maybeSingle();
+        if (
+          checkRef.current !==
+          checkId
+        ) {
+          return;
+        }
 
-      if (checkRef.current !== checkId) {
-        return;
-      }
+        if (lookupError) {
+          setAvailability(
+            "unknown"
+          );
+          return;
+        }
 
-      // Availability is advisory; the database is the authority at claim time.
-      setAvailability(lookupError ? "unknown" : data ? "taken" : "available");
-    }, 400);
+        setAvailability(
+          data === true
+            ? "available"
+            : "taken"
+        );
+      }, 400);
   };
 
-  const claim = async (event: React.FormEvent) => {
+  const claim = async (
+    event: React.FormEvent
+  ) => {
     event.preventDefault();
 
-    if (claiming || !userId) {
+    if (
+      claiming ||
+      !userId
+    ) {
       return;
     }
 
-    const problem = validateUsername(username);
+    const problem =
+      validateUsername(username);
 
     if (problem) {
       setError(problem);
@@ -421,23 +692,75 @@ export function UsernameOnboarding() {
     setClaiming(true);
     setError(null);
 
-    const { data, error: updateError } = await getSupabase()
+    /**
+     * Do one fresh availability check immediately before the update.
+     *
+     * The unique index is still the final authority, but this avoids submitting
+     * a username that the server already knows is unavailable.
+     */
+    const {
+      data: stillAvailable,
+      error: availabilityError,
+    } = await getSupabase().rpc(
+      "is_username_available",
+      {
+        requested_username:
+          username,
+      }
+    );
+
+    if (
+      !availabilityError &&
+      stillAvailable === false
+    ) {
+      setClaiming(false);
+      setAvailability("taken");
+
+      setError(
+        `@${username} is already taken. Choose another username.`
+      );
+
+      return;
+    }
+
+    const {
+      data,
+      error: updateError,
+    } = await getSupabase()
       .from("profiles")
-      .update({ username })
-      .eq("id", userId)
-      .select("id, username, display_name, avatar_url, deleted_at")
+      .update({
+        username,
+      })
+      .eq(
+        "id",
+        userId
+      )
+      .select(
+        "id, username, display_name, avatar_url, deleted_at"
+      )
       .single<Profile>();
 
     if (updateError) {
       setClaiming(false);
 
-      if (isUsernameTakenError(updateError)) {
+      if (
+        isUsernameTakenError(
+          updateError
+        )
+      ) {
         setAvailability("taken");
-        setError(`@${username} was just taken. Try another.`);
+
+        setError(
+          `@${username} was just taken. Choose another username.`
+        );
+
         return;
       }
 
-      setError(updateError.message);
+      setError(
+        updateError.message
+      );
+
       return;
     }
 
@@ -446,19 +769,27 @@ export function UsernameOnboarding() {
 
   const canClaim =
     !ruleError &&
-    username.length >= USERNAME_MIN_LENGTH &&
+    username.length >=
+      USERNAME_MIN_LENGTH &&
     availability !== "taken" &&
     availability !== "checking";
 
-  const greeting = profile?.display_name?.trim();
+  const greeting =
+    profile?.display_name?.trim();
 
   return (
     <div className="grid h-full place-items-center overflow-y-auto px-5 py-10">
-      <form onSubmit={claim} className="w-full max-w-sm" noValidate>
+      <form
+        onSubmit={claim}
+        className="w-full max-w-sm"
+        noValidate
+      >
         <BrandLockup size={36} />
 
         <div className="mt-8 flex flex-col gap-2">
-          <h1 className="text-3xl text-ink-900">Choose your username.</h1>
+          <h1 className="text-3xl text-ink-900">
+            Choose your username.
+          </h1>
 
           <p className="text-[0.9375rem] text-ink-500">
             {greeting
@@ -468,36 +799,63 @@ export function UsernameOnboarding() {
         </div>
 
         <div className="mt-6 flex flex-col gap-4">
-          {error ? <Banner tone="error" message={error} /> : null}
+          {error ? (
+            <Banner
+              tone="error"
+              message={error}
+            />
+          ) : null}
 
           <TextField
             label="Username"
             value={username}
-            onChange={(event) => handleChange(event.target.value)}
+            onChange={(event) =>
+              handleChange(
+                event.target.value
+              )
+            }
             error={ruleError}
             hint={USERNAME_HINT}
             prefix="@"
             placeholder="yourname"
             autoCapitalize="none"
             autoComplete="off"
-            maxLength={USERNAME_MAX_LENGTH}
+            maxLength={
+              USERNAME_MAX_LENGTH
+            }
             autoFocus
             required
-            trailing={availability === "checking" ? <Spinner /> : null}
+            trailing={
+              availability ===
+              "checking" ? (
+                <Spinner />
+              ) : null
+            }
           />
 
-          {/* Availability stated as text, not colour alone. */}
-          <p aria-live="polite" className="min-h-4 text-caption">
-            {availability === "available" ? (
-              <span className="text-success-500">@{username} is available.</span>
-            ) : availability === "taken" ? (
-              <span className="text-danger-600">
-                @{username} is already taken.
+          <p
+            aria-live="polite"
+            className="min-h-4 text-caption"
+          >
+            {availability ===
+            "available" ? (
+              <span className="font-medium text-success-500">
+                @{username} is
+                available.
               </span>
-            ) : availability === "unknown" ? (
+            ) : availability ===
+              "taken" ? (
+              <span className="font-medium text-danger-600">
+                @{username} is
+                already taken.
+              </span>
+            ) : availability ===
+              "unknown" ? (
               <span className="text-ink-400">
-                WITHRA could not check that name yet. You can still try to claim
-                it.
+                WITHRA could not
+                check that username
+                yet. You can still
+                try to claim it.
               </span>
             ) : null}
           </p>
