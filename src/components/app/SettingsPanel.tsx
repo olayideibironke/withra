@@ -9,6 +9,7 @@
  * - case-insensitive username availability
  * - personal invite link
  * - account access
+ * - secure access for another device
  * - privacy information
  * - account deletion
  */
@@ -30,19 +31,35 @@ import {
   TextField,
 } from "@/components/ui";
 
+import {
+  provisionE2EERecovery,
+} from "@/lib/e2ee-recovery";
+
 import { resolveDisplayName } from "@/lib/format";
+
 import {
   AVATAR_LIMIT_LABEL,
   AVATAR_MAX_BYTES,
   IMAGE_ACCEPT,
 } from "@/lib/media";
-import { useAuthenticatedSession } from "@/lib/session";
+
+import {
+  useAuthenticatedSession,
+} from "@/lib/session";
+
 import {
   removeAvatarObject,
   uploadAvatar,
 } from "@/lib/storage";
-import { getSupabase } from "@/lib/supabase";
-import type { Profile } from "@/lib/types";
+
+import {
+  getSupabase,
+} from "@/lib/supabase";
+
+import type {
+  Profile,
+} from "@/lib/types";
+
 import {
   USERNAME_HINT,
   USERNAME_MAX_LENGTH,
@@ -77,107 +94,185 @@ export function SettingsPanel({
   } = useAuthenticatedSession();
 
   const fileRef =
-    useRef<HTMLInputElement>(null);
+    useRef<HTMLInputElement>(
+      null
+    );
 
   const usernameCheckRef =
     useRef(0);
 
   const usernameTimerRef =
-    useRef<ReturnType<typeof setTimeout> | null>(
-      null
-    );
+    useRef<
+      ReturnType<
+        typeof setTimeout
+      > | null
+    >(null);
 
   const originalUsername =
     profile?.username ?? "";
 
-  const [displayName, setDisplayName] =
-    useState(profile?.display_name ?? "");
+  const [
+    displayName,
+    setDisplayName,
+  ] =
+    useState(
+      profile?.display_name ??
+        ""
+    );
 
-  const [username, setUsername] =
-    useState(originalUsername);
+  const [
+    username,
+    setUsername,
+  ] =
+    useState(
+      originalUsername
+    );
 
   const [
     usernameAvailability,
     setUsernameAvailability,
-  ] = useState<UsernameAvailability>(
-    originalUsername
-      ? "current"
-      : "idle"
-  );
+  ] =
+    useState<UsernameAvailability>(
+      originalUsername
+        ? "current"
+        : "idle"
+    );
 
-  const [saving, setSaving] =
+  const [
+    saving,
+    setSaving,
+  ] =
     useState(false);
 
-  const [photoBusy, setPhotoBusy] =
+  const [
+    photoBusy,
+    setPhotoBusy,
+  ] =
     useState(false);
 
-  const [deleteOpen, setDeleteOpen] =
+  const [
+    secureAccessBusy,
+    setSecureAccessBusy,
+  ] =
     useState(false);
 
-  const [notice, setNotice] =
-    useState<string | null>(null);
+  const [
+    deleteOpen,
+    setDeleteOpen,
+  ] =
+    useState(false);
 
-  const [formError, setFormError] =
-    useState<string | null>(null);
+  const [
+    notice,
+    setNotice,
+  ] =
+    useState<
+      string | null
+    >(null);
 
-  const [nameError, setNameError] =
-    useState<string | null>(null);
+  const [
+    formError,
+    setFormError,
+  ] =
+    useState<
+      string | null
+    >(null);
+
+  const [
+    nameError,
+    setNameError,
+  ] =
+    useState<
+      string | null
+    >(null);
 
   const [
     usernameError,
     setUsernameError,
-  ] = useState<string | null>(null);
+  ] =
+    useState<
+      string | null
+    >(null);
 
   const changed =
     displayName.trim() !==
-      (profile?.display_name ?? "").trim() ||
-    username !== originalUsername;
+      (
+        profile
+          ?.display_name ??
+        ""
+      ).trim() ||
+    username !==
+      originalUsername;
 
   const usernameChanged =
-    username !== originalUsername;
+    username !==
+    originalUsername;
 
-  /* ------------------------------------------------------------------------ */
-  /* Username availability                                                    */
-  /* ------------------------------------------------------------------------ */
+  /* ------------------------------------------------------------------------
+     Username availability
+     ------------------------------------------------------------------------ */
 
   const handleUsernameChange = (
     raw: string
   ) => {
     const next =
-      sanitiseUsernameInput(raw);
+      sanitiseUsernameInput(
+        raw
+      );
 
-    setUsername(next);
-    setUsernameError(null);
-    setNotice(null);
-    setFormError(null);
+    setUsername(
+      next
+    );
 
-    if (usernameTimerRef.current) {
+    setUsernameError(
+      null
+    );
+
+    setNotice(
+      null
+    );
+
+    setFormError(
+      null
+    );
+
+    if (
+      usernameTimerRef.current
+    ) {
       clearTimeout(
         usernameTimerRef.current
       );
     }
 
     const checkId =
-      usernameCheckRef.current + 1;
+      usernameCheckRef.current +
+      1;
 
     usernameCheckRef.current =
       checkId;
 
-    if (next === originalUsername) {
+    if (
+      next ===
+      originalUsername
+    ) {
       setUsernameAvailability(
         "current"
       );
+
       return;
     }
 
     if (
       next.length <
         USERNAME_MIN_LENGTH ||
-      validateUsername(next)
+      validateUsername(
+        next
+      )
     ) {
       setUsernameAvailability(
         "idle"
       );
+
       return;
     }
 
@@ -186,46 +281,52 @@ export function SettingsPanel({
     );
 
     usernameTimerRef.current =
-      setTimeout(async () => {
-        const {
-          data,
-          error,
-        } = await getSupabase().rpc(
-          "is_username_available",
-          {
-            requested_username:
-              next,
+      setTimeout(
+        async () => {
+          const {
+            data,
+            error,
+          } =
+            await getSupabase().rpc(
+              "is_username_available",
+              {
+                requested_username:
+                  next,
+              }
+            );
+
+          if (
+            usernameCheckRef.current !==
+            checkId
+          ) {
+            return;
           }
-        );
 
-        if (
-          usernameCheckRef.current !==
-          checkId
-        ) {
-          return;
-        }
+          if (error) {
+            setUsernameAvailability(
+              "unknown"
+            );
 
-        if (error) {
+            return;
+          }
+
           setUsernameAvailability(
-            "unknown"
+            data === true
+              ? "available"
+              : "taken"
           );
-          return;
-        }
-
-        setUsernameAvailability(
-          data === true
-            ? "available"
-            : "taken"
-        );
-      }, 400);
+        },
+        400
+      );
   };
 
-  /* ------------------------------------------------------------------------ */
-  /* Save profile                                                             */
-  /* ------------------------------------------------------------------------ */
+  /* ------------------------------------------------------------------------
+     Save profile
+     ------------------------------------------------------------------------ */
 
   const save = async (
-    event: React.FormEvent
+    event:
+      React.FormEvent
   ) => {
     event.preventDefault();
 
@@ -236,87 +337,119 @@ export function SettingsPanel({
     const cleanName =
       displayName.trim();
 
-    setFormError(null);
-    setNotice(null);
-    setNameError(null);
-    setUsernameError(null);
+    setFormError(
+      null
+    );
 
-    let invalid = false;
+    setNotice(
+      null
+    );
+
+    setNameError(
+      null
+    );
+
+    setUsernameError(
+      null
+    );
+
+    let invalid =
+      false;
 
     if (!cleanName) {
       setNameError(
         "Enter the name you want people to see."
       );
-      invalid = true;
+
+      invalid =
+        true;
     } else if (
-      cleanName.length > 50
+      cleanName.length >
+      50
     ) {
       setNameError(
         "Names can be up to 50 characters."
       );
-      invalid = true;
+
+      invalid =
+        true;
     }
 
     const usernameProblem =
-      validateUsername(username);
+      validateUsername(
+        username
+      );
 
-    if (usernameProblem) {
+    if (
+      usernameProblem
+    ) {
       setUsernameError(
         usernameProblem
       );
-      invalid = true;
+
+      invalid =
+        true;
     }
 
     if (
       usernameChanged &&
-      usernameAvailability === "taken"
+      usernameAvailability ===
+        "taken"
     ) {
       setUsernameError(
         `@${username} is already taken. Choose another username.`
       );
-      invalid = true;
+
+      invalid =
+        true;
     }
 
     if (
       usernameChanged &&
-      usernameAvailability === "checking"
+      usernameAvailability ===
+        "checking"
     ) {
       setUsernameError(
         "Wait a moment while WITHRA checks that username."
       );
-      invalid = true;
+
+      invalid =
+        true;
     }
 
     if (invalid) {
       return;
     }
 
-    setSaving(true);
+    setSaving(
+      true
+    );
 
-    /**
-     * If the username changed, perform one fresh server check immediately before
-     * the profile update.
-     *
-     * The database unique index remains the final authority, but this gives the
-     * user the clearest possible feedback before attempting the write.
-     */
-    if (usernameChanged) {
+    if (
+      usernameChanged
+    ) {
       const {
-        data: available,
-        error: availabilityError,
-      } = await getSupabase().rpc(
-        "is_username_available",
-        {
-          requested_username:
-            username,
-        }
-      );
+        data:
+          available,
+        error:
+          availabilityError,
+      } =
+        await getSupabase().rpc(
+          "is_username_available",
+          {
+            requested_username:
+              username,
+          }
+        );
 
       if (
         !availabilityError &&
-        available === false
+        available ===
+          false
       ) {
-        setSaving(false);
+        setSaving(
+          false
+        );
 
         setUsernameAvailability(
           "taken"
@@ -333,18 +466,29 @@ export function SettingsPanel({
     const {
       data,
       error,
-    } = await getSupabase()
-      .from("profiles")
-      .update({
-        display_name:
-          cleanName,
-        username,
-      })
-      .eq("id", userId)
-      .select(PROFILE_COLUMNS)
-      .single<Profile>();
+    } =
+      await getSupabase()
+        .from(
+          "profiles"
+        )
+        .update({
+          display_name:
+            cleanName,
 
-    setSaving(false);
+          username,
+        })
+        .eq(
+          "id",
+          userId
+        )
+        .select(
+          PROFILE_COLUMNS
+        )
+        .single<Profile>();
+
+    setSaving(
+      false
+    );
 
     if (error) {
       if (
@@ -370,7 +514,9 @@ export function SettingsPanel({
       return;
     }
 
-    applyProfile(data);
+    applyProfile(
+      data
+    );
 
     setUsernameAvailability(
       "current"
@@ -381,144 +527,256 @@ export function SettingsPanel({
     );
   };
 
-  /* ------------------------------------------------------------------------ */
-  /* Profile photo                                                            */
-  /* ------------------------------------------------------------------------ */
+  /* ------------------------------------------------------------------------
+     Profile photo
+     ------------------------------------------------------------------------ */
 
-  const changePhoto = async (
-    file: File | undefined
-  ) => {
-    if (!file) {
-      return;
-    }
-
-    setFormError(null);
-    setNotice(null);
-
-    if (
-      !file.type.startsWith(
-        "image/"
-      )
-    ) {
-      setFormError(
-        "Choose an image file."
-      );
-      return;
-    }
-
-    if (
-      file.size >
-      AVATAR_MAX_BYTES * 12
-    ) {
-      setFormError(
-        "That image is too large to process. Try a smaller one."
-      );
-      return;
-    }
-
-    setPhotoBusy(true);
-
-    const previousUrl =
-      profile?.avatar_url ?? null;
-
-    try {
-      const {
-        publicUrl,
-      } = await uploadAvatar(
-        userId,
-        file
-      );
-
-      const {
-        data,
-        error,
-      } = await getSupabase()
-        .from("profiles")
-        .update({
-          avatar_url:
-            publicUrl,
-        })
-        .eq("id", userId)
-        .select(
-          PROFILE_COLUMNS
-        )
-        .single<Profile>();
-
-      if (error) {
-        throw new Error(
-          error.message
-        );
+  const changePhoto =
+    async (
+      file:
+        File |
+        undefined
+    ) => {
+      if (!file) {
+        return;
       }
 
-      applyProfile(data);
+      setFormError(
+        null
+      );
 
       setNotice(
-        "Your profile photo is updated."
+        null
       );
 
-      if (previousUrl) {
-        void removeAvatarObject(
+      if (
+        !file.type.startsWith(
+          "image/"
+        )
+      ) {
+        setFormError(
+          "Choose an image file."
+        );
+
+        return;
+      }
+
+      if (
+        file.size >
+        AVATAR_MAX_BYTES *
+          12
+      ) {
+        setFormError(
+          "That image is too large to process. Try a smaller one."
+        );
+
+        return;
+      }
+
+      setPhotoBusy(
+        true
+      );
+
+      const previousUrl =
+        profile?.avatar_url ??
+        null;
+
+      try {
+        const {
+          publicUrl,
+        } =
+          await uploadAvatar(
+            userId,
+            file
+          );
+
+        const {
+          data,
+          error,
+        } =
+          await getSupabase()
+            .from(
+              "profiles"
+            )
+            .update({
+              avatar_url:
+                publicUrl,
+            })
+            .eq(
+              "id",
+              userId
+            )
+            .select(
+              PROFILE_COLUMNS
+            )
+            .single<Profile>();
+
+        if (error) {
+          throw new Error(
+            error.message
+          );
+        }
+
+        applyProfile(
+          data
+        );
+
+        setNotice(
+          "Your profile photo is updated."
+        );
+
+        if (
           previousUrl
-        ).catch(
-          () => undefined
+        ) {
+          void removeAvatarObject(
+            previousUrl
+          ).catch(
+            () =>
+              undefined
+          );
+        }
+      } catch (
+        caught
+      ) {
+        setFormError(
+          caught instanceof
+            Error
+            ? caught.message
+            : "That photo could not be uploaded."
+        );
+      } finally {
+        setPhotoBusy(
+          false
         );
       }
-    } catch (caught) {
-      setFormError(
-        caught instanceof Error
-          ? caught.message
-          : "That photo could not be uploaded."
-      );
-    } finally {
-      setPhotoBusy(false);
-    }
-  };
+    };
 
   const removePhoto =
     async () => {
-      setFormError(null);
-      setNotice(null);
-      setPhotoBusy(true);
+      setFormError(
+        null
+      );
+
+      setNotice(
+        null
+      );
+
+      setPhotoBusy(
+        true
+      );
 
       const previousUrl =
-        profile?.avatar_url ?? null;
+        profile?.avatar_url ??
+        null;
 
       const {
         data,
         error,
-      } = await getSupabase()
-        .from("profiles")
-        .update({
-          avatar_url: null,
-        })
-        .eq("id", userId)
-        .select(
-          PROFILE_COLUMNS
-        )
-        .single<Profile>();
+      } =
+        await getSupabase()
+          .from(
+            "profiles"
+          )
+          .update({
+            avatar_url:
+              null,
+          })
+          .eq(
+            "id",
+            userId
+          )
+          .select(
+            PROFILE_COLUMNS
+          )
+          .single<Profile>();
 
-      setPhotoBusy(false);
+      setPhotoBusy(
+        false
+      );
 
       if (error) {
         setFormError(
           error.message
         );
+
         return;
       }
 
-      applyProfile(data);
+      applyProfile(
+        data
+      );
 
-      if (previousUrl) {
+      if (
+        previousUrl
+      ) {
         void removeAvatarObject(
           previousUrl
         ).catch(
-          () => undefined
+          () =>
+            undefined
         );
       }
 
       setNotice(
         "Your profile photo is removed."
       );
+    };
+
+  /* ------------------------------------------------------------------------
+     Secure access for another device
+     ------------------------------------------------------------------------ */
+
+  const secureOtherDevices =
+    async () => {
+      if (
+        secureAccessBusy
+      ) {
+        return;
+      }
+
+      setFormError(
+        null
+      );
+
+      setNotice(
+        null
+      );
+
+      setSecureAccessBusy(
+        true
+      );
+
+      try {
+        const result =
+          await provisionE2EERecovery({
+            userId,
+            mode:
+              "interactive",
+          });
+
+        if (
+          result.status !==
+          "ready"
+        ) {
+          setFormError(
+            "Secure access was not completed. Try again from a browser where your secure conversations already work."
+          );
+
+          return;
+        }
+
+        setNotice(
+          "Secure access for your other devices is ready."
+        );
+      } catch {
+        setFormError(
+          "WITHRA could not prepare secure access for another device. Try again from a browser where your secure conversations already work."
+        );
+      } finally {
+        setSecureAccessBusy(
+          false
+        );
+      }
     };
 
   const name =
@@ -536,9 +794,9 @@ export function SettingsPanel({
         )
       : null;
 
-  /* ------------------------------------------------------------------------ */
-  /* Render                                                                   */
-  /* ------------------------------------------------------------------------ */
+  /* ------------------------------------------------------------------------
+     Render
+     ------------------------------------------------------------------------ */
 
   return (
     <div className="flex h-full flex-col bg-canvas">
@@ -546,7 +804,9 @@ export function SettingsPanel({
         <IconButton
           name="arrow-left"
           label="Back to conversations"
-          onClick={onClose}
+          onClick={
+            onClose
+          }
         />
 
         <h2 className="text-[0.9375rem] font-semibold text-ink-900">
@@ -568,27 +828,32 @@ export function SettingsPanel({
           {notice ? (
             <Banner
               tone="success"
-              message={notice}
+              message={
+                notice
+              }
             />
           ) : null}
 
-          {/* --------------------------------------------------------------
-              IDENTITY
-              -------------------------------------------------------------- */}
+          {/* IDENTITY */}
 
           <section className="flex flex-col items-center gap-3 rounded-card border border-ink-150 bg-surface p-6">
             <Avatar
               size="xl"
               uri={
-                profile?.avatar_url
+                profile
+                  ?.avatar_url
               }
               displayName={
-                profile?.display_name
+                profile
+                  ?.display_name
               }
               username={
-                profile?.username
+                profile
+                  ?.username
               }
-              seed={userId}
+              seed={
+                userId
+              }
             />
 
             <div className="text-center">
@@ -607,7 +872,9 @@ export function SettingsPanel({
             </div>
 
             <input
-              ref={fileRef}
+              ref={
+                fileRef
+              }
               type="file"
               accept={
                 IMAGE_ACCEPT
@@ -616,7 +883,8 @@ export function SettingsPanel({
                 event
               ) => {
                 void changePhoto(
-                  event.target
+                  event
+                    .target
                     .files?.[0]
                 );
 
@@ -625,7 +893,9 @@ export function SettingsPanel({
               }}
               className="hidden"
               aria-hidden="true"
-              tabIndex={-1}
+              tabIndex={
+                -1
+              }
             />
 
             <div className="flex gap-2">
@@ -637,7 +907,9 @@ export function SettingsPanel({
                 }
                 variant="secondary"
                 icon="image"
-                busy={photoBusy}
+                busy={
+                  photoBusy
+                }
                 onClick={() =>
                   fileRef.current?.click()
                 }
@@ -659,23 +931,24 @@ export function SettingsPanel({
             </div>
 
             <p className="text-center text-caption text-ink-400">
-              JPEG, PNG or WebP,
-              up to{" "}
+              JPEG, PNG or
+              WebP, up to{" "}
               {
                 AVATAR_LIMIT_LABEL
               }
-              . Photos are resized
-              in your browser
-              before upload.
+              . Photos are
+              resized in your
+              browser before
+              upload.
             </p>
           </section>
 
-          {/* --------------------------------------------------------------
-              PROFILE
-              -------------------------------------------------------------- */}
+          {/* PROFILE */}
 
           <form
-            onSubmit={save}
+            onSubmit={
+              save
+            }
             className="flex flex-col gap-4"
             noValidate
           >
@@ -704,15 +977,21 @@ export function SettingsPanel({
                   null
                 );
               }}
-              error={nameError}
+              error={
+                nameError
+              }
               hint="The name people see in conversations."
-              maxLength={50}
+              maxLength={
+                50
+              }
               required
             />
 
             <TextField
               label="Username"
-              value={username}
+              value={
+                username
+              }
               onChange={(
                 event
               ) =>
@@ -751,7 +1030,8 @@ export function SettingsPanel({
               "current" ? (
                 <span className="text-ink-400">
                   This is your
-                  current username.
+                  current
+                  username.
                 </span>
               ) : usernameAvailability ===
                 "available" ? (
@@ -778,7 +1058,9 @@ export function SettingsPanel({
             <Button
               label="Save changes"
               type="submit"
-              busy={saving}
+              busy={
+                saving
+              }
               disabled={
                 !changed ||
                 usernameAvailability ===
@@ -790,9 +1072,7 @@ export function SettingsPanel({
             />
           </form>
 
-          {/* --------------------------------------------------------------
-              INVITE
-              -------------------------------------------------------------- */}
+          {/* INVITE */}
 
           <section className="flex flex-col gap-3">
             <div>
@@ -803,17 +1083,15 @@ export function SettingsPanel({
               <p className="mt-1 text-caption leading-relaxed text-ink-400">
                 Bring someone
                 directly into a
-                conversation with
-                you.
+                conversation
+                with you.
               </p>
             </div>
 
             <ShareInviteCard />
           </section>
 
-          {/* --------------------------------------------------------------
-              ACCOUNT
-              -------------------------------------------------------------- */}
+          {/* ACCOUNT */}
 
           <section className="flex flex-col gap-3">
             <h3 className="text-caption font-semibold uppercase tracking-wider text-ink-400">
@@ -846,16 +1124,65 @@ export function SettingsPanel({
                 <span className="block text-caption text-ink-400">
                   You will need
                   your email and
-                  password to sign
-                  back in.
+                  password to
+                  sign back in.
                 </span>
               </button>
             </div>
           </section>
 
-          {/* --------------------------------------------------------------
-              PRIVACY
-              -------------------------------------------------------------- */}
+          {/* DEVICES */}
+
+          <section className="flex flex-col gap-3">
+            <div>
+              <h3 className="text-caption font-semibold uppercase tracking-wider text-ink-400">
+                Devices
+              </h3>
+
+              <p className="mt-1 text-caption leading-relaxed text-ink-400">
+                Prepare your
+                secure account
+                for use on your
+                phone or another
+                browser.
+              </p>
+            </div>
+
+            <div className="rounded-card border border-ink-150 bg-surface p-4">
+              <p className="text-footnote font-medium text-ink-900">
+                Use WITHRA on
+                another device
+              </p>
+
+              <p className="mt-1 text-caption leading-relaxed text-ink-500">
+                Do this once
+                from a browser
+                where your
+                secure
+                conversations
+                already work.
+              </p>
+
+              <div className="mt-4">
+                <Button
+                  label="Secure other devices"
+                  variant="secondary"
+                  busy={
+                    secureAccessBusy
+                  }
+                  disabled={
+                    secureAccessBusy
+                  }
+                  onClick={() =>
+                    void secureOtherDevices()
+                  }
+                  fullWidth
+                />
+              </div>
+            </div>
+          </section>
+
+          {/* PRIVACY */}
 
           <section className="flex flex-col gap-3">
             <h3 className="text-caption font-semibold uppercase tracking-wider text-ink-400">
@@ -866,18 +1193,23 @@ export function SettingsPanel({
               <div className="border-b border-ink-100 px-4 py-3">
                 <p className="text-footnote font-medium text-ink-900">
                   Who can read
-                  your conversations
+                  your
+                  conversations
                 </p>
 
                 <p className="mt-1 text-caption leading-relaxed text-ink-500">
-                  Only the people
-                  in a conversation
-                  can read its
-                  messages and open
-                  its files. Access
-                  is enforced by
-                  the database on
-                  every request.
+                  Secure text
+                  conversations
+                  use
+                  end-to-end
+                  encryption.
+                  Access to the
+                  rest of your
+                  WITHRA account
+                  is protected
+                  by account and
+                  database
+                  controls.
                 </p>
               </div>
 
@@ -887,33 +1219,32 @@ export function SettingsPanel({
                 </p>
 
                 <p className="mt-1 text-caption leading-relaxed text-ink-500">
-                  No AI reads or
-                  joins your
-                  conversations. If
-                  that ever becomes
-                  available, it will
-                  be something you
-                  turn on
-                  deliberately, per
-                  conversation.
+                  WITHRA AI does
+                  not silently
+                  read your
+                  conversations.
+                  Conversation
+                  context is
+                  shared only
+                  when you
+                  explicitly
+                  choose it for
+                  an AI request.
                 </p>
               </div>
             </div>
 
             <p className="px-1 text-caption leading-relaxed text-ink-400">
-              WITHRA does not use
-              end-to-end encryption.
-              We describe what the
-              product actually does,
-              and will say so
-              plainly if that
-              changes.
+              WITHRA protects
+              supported secure
+              text
+              conversations
+              with end-to-end
+              encryption.
             </p>
           </section>
 
-          {/* --------------------------------------------------------------
-              DANGER ZONE
-              -------------------------------------------------------------- */}
+          {/* DANGER ZONE */}
 
           <section className="flex flex-col gap-3">
             <h3 className="text-caption font-semibold uppercase tracking-wider text-ink-400">
@@ -935,7 +1266,8 @@ export function SettingsPanel({
 
               <span className="block text-caption text-ink-400">
                 Permanent. This
-                cannot be undone.
+                cannot be
+                undone.
               </span>
             </button>
           </section>
@@ -947,9 +1279,13 @@ export function SettingsPanel({
       </div>
 
       <DeleteAccountDialog
-        open={deleteOpen}
+        open={
+          deleteOpen
+        }
         onClose={() =>
-          setDeleteOpen(false)
+          setDeleteOpen(
+            false
+          )
         }
       />
     </div>
