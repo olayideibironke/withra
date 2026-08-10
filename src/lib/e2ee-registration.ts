@@ -441,7 +441,7 @@ async function touchDevice(
 }
 
 /* ==========================================================================
-   Quiet recovery provisioning
+   Recovery provisioning
    ========================================================================== */
 
 async function prepareRecoveryQuietly(
@@ -454,7 +454,7 @@ async function prepareRecoveryQuietly(
       await provisionE2EERecovery({
         userId,
 
-        mode: "quiet",
+        mode: "interactive",
       });
 
     return result.status ===
@@ -650,25 +650,6 @@ export async function ensureE2EERegistration(
      ========================================================================== */
 
   if (!localBundle) {
-    /**
-     * This is the major behavior change.
-     *
-     * OLD:
-     *
-     *   throw "browser is not linked"
-     *
-     * NEW:
-     *
-     *   recover account authority
-     *       ↓
-     *   create fresh local ECDH device key
-     *       ↓
-     *   recovery authority signs it
-     *       ↓
-     *   register it with WITHRA
-     *       ↓
-     *   persist local device state
-     */
     const recovered =
       await recoverE2EEDevice({
         userId:
@@ -748,13 +729,6 @@ export async function ensureE2EERegistration(
       });
     }
 
-    /**
-     * No cryptographic replacement identity is created here.
-     *
-     * If the user's authenticator is not presently available, the application
-     * remains fail-closed. Messenger UI will stop exposing this implementation
-     * detail in the following UI cleanup step.
-     */
     throw new Error(
       "WITHRA could not restore secure messaging on this device yet."
     );
