@@ -130,13 +130,37 @@
 
 @layer base {
   html {
+    width: 100%;
+    max-width: 100%;
+    min-height: 100%;
+    overflow-x: hidden;
+    overscroll-behavior-x: none;
+
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
+
     background-color: var(--color-canvas);
   }
 
   body {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    min-height: 100dvh;
+
     margin: 0;
+
+    overflow-x: hidden;
+    overscroll-behavior-x: none;
+
+    /*
+     * Mobile browsers may scroll vertically and pinch-zoom normally,
+     * but the WITHRA document itself must not pan sideways.
+     */
+    touch-action: pan-y pinch-zoom;
+
+    position: relative;
+
     background-color: var(--color-canvas);
     color: var(--color-ink-900);
 
@@ -152,6 +176,14 @@
 
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  /*
+   * Prevent any app-level element from accidentally widening the document
+   * beyond the mobile viewport.
+   */
+  body > * {
+    max-width: 100%;
   }
 
   ::selection {
