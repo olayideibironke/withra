@@ -16,6 +16,7 @@ import { SettingsPanel } from "./SettingsPanel";
 
 import { BrandLockup, Icon } from "@/components/Brand";
 import { Avatar, Banner } from "@/components/ui";
+import { ensureE2EERegistration } from "@/lib/e2ee-registration";
 import { useAuthenticatedSession } from "@/lib/session";
 import { getSupabase } from "@/lib/supabase";
 import { useInbox } from "@/lib/useInbox";
@@ -25,6 +26,12 @@ type UtilityPanel =
   | "profile"
   | "help"
   | null;
+
+type E2EEBootstrapStatus =
+  | "idle"
+  | "initializing"
+  | "ready"
+  | "error";
 
 export function Messenger() {
   const {
@@ -60,7 +67,25 @@ export function Messenger() {
   const [inviteRetry, setInviteRetry] =
     useState(0);
 
+  const [
+    e2eeStatus,
+    setE2EEStatus,
+  ] = useState<E2EEBootstrapStatus>("idle");
+
+  const [
+    e2eeError,
+    setE2EEError,
+  ] = useState<string | null>(null);
+
+  const [
+    e2eeRetry,
+    setE2EERetry,
+  ] = useState(0);
+
   const handledInviteRef =
+    useRef<string | null>(null);
+
+  const e2eeAttemptRef =
     useRef<string | null>(null);
 
   const select = useCallback(
@@ -90,18 +115,79 @@ export function Messenger() {
     setUtilityPanel(null);
   };
 
-  /**
-   * Accept a personal WITHRA invite once the authenticated messenger mounts.
-   *
-   * invite link
-   * → create account
-   * → choose username
-   * → automatically open inviter's conversation
-   */
+  /* ==========================================================================
+     E2EE bootstrap
+     ========================================================================== */
+
   useEffect(() => {
-    const search = new URLSearchParams(
-      window.location.search
-    );
+    if (!userId) {
+      return;
+    }
+
+    const attemptKey =
+      `${userId}:${e2eeRetry}`;
+
+    if (
+      e2eeAttemptRef.current ===
+      attemptKey
+    ) {
+      return;
+    }
+
+    e2eeAttemptRef.current =
+      attemptKey;
+
+    setE2EEStatus("initializing");
+    setE2EEError(null);
+
+    let cancelled = false;
+
+    const initializeEncryption =
+      async () => {
+        try {
+          await ensureE2EERegistration(
+            userId
+          );
+
+          if (cancelled) {
+            return;
+          }
+
+          setE2EEStatus("ready");
+        } catch (caught) {
+          if (cancelled) {
+            return;
+          }
+
+          setE2EEStatus("error");
+
+          setE2EEError(
+            caught instanceof Error
+              ? caught.message
+              : "WITHRA could not prepare encryption on this device."
+          );
+        }
+      };
+
+    void initializeEncryption();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    userId,
+    e2eeRetry,
+  ]);
+
+  /* ==========================================================================
+     Invite acceptance
+     ========================================================================== */
+
+  useEffect(() => {
+    const search =
+      new URLSearchParams(
+        window.location.search
+      );
 
     const inviteToken =
       search.get("invite")?.trim();
@@ -120,62 +206,70 @@ export function Messenger() {
       return;
     }
 
-    handledInviteRef.current = attemptKey;
+    handledInviteRef.current =
+      attemptKey;
+
     setInviteError(null);
 
-    const acceptInvite = async () => {
-      const supabase = getSupabase();
+    const acceptInvite =
+      async () => {
+        const supabase =
+          getSupabase();
 
-      const {
-        data,
-        error: inviteRpcError,
-      } = await supabase.rpc(
-        "accept_withra_invite",
-        {
-          invite_token: inviteToken,
+        const {
+          data,
+          error: inviteRpcError,
+        } = await supabase.rpc(
+          "accept_withra_invite",
+          {
+            invite_token:
+              inviteToken,
+          }
+        );
+
+        if (inviteRpcError) {
+          setInviteError(
+            inviteRpcError.message ||
+              "WITHRA could not accept this invitation."
+          );
+          return;
         }
-      );
 
-      if (inviteRpcError) {
-        setInviteError(
-          inviteRpcError.message ||
-            "WITHRA could not accept this invitation."
+        if (
+          typeof data !==
+            "string" ||
+          data.length === 0
+        ) {
+          setInviteError(
+            "WITHRA accepted the invitation but could not open the conversation."
+          );
+          return;
+        }
+
+        select(data);
+
+        void refresh();
+
+        const currentUrl =
+          new URL(
+            window.location.href
+          );
+
+        currentUrl.searchParams.delete(
+          "invite"
         );
-        return;
-      }
 
-      if (
-        typeof data !== "string" ||
-        data.length === 0
-      ) {
-        setInviteError(
-          "WITHRA accepted the invitation but could not open the conversation."
+        const cleanUrl =
+          currentUrl.pathname +
+          currentUrl.search +
+          currentUrl.hash;
+
+        window.history.replaceState(
+          window.history.state,
+          "",
+          cleanUrl
         );
-        return;
-      }
-
-      select(data);
-      void refresh();
-
-      const currentUrl = new URL(
-        window.location.href
-      );
-
-      currentUrl.searchParams.delete(
-        "invite"
-      );
-
-      const cleanUrl =
-        currentUrl.pathname +
-        currentUrl.search +
-        currentUrl.hash;
-
-      window.history.replaceState(
-        window.history.state,
-        "",
-        cleanUrl
-      );
-    };
+      };
 
     void acceptInvite();
   }, [
@@ -184,29 +278,46 @@ export function Messenger() {
     select,
   ]);
 
-  const totalUnread = entries.reduce(
-    (sum, entry) =>
-      sum + entry.unread_count,
-    0
-  );
+  /* ==========================================================================
+     Derived state
+     ========================================================================== */
+
+  const totalUnread =
+    entries.reduce(
+      (sum, entry) =>
+        sum +
+        entry.unread_count,
+      0
+    );
 
   const detailPane =
-    utilityPanel === "settings" ? (
+    utilityPanel ===
+    "settings" ? (
       <SettingsPanel
-        onClose={closeUtilityPanel}
+        onClose={
+          closeUtilityPanel
+        }
       />
-    ) : utilityPanel === "profile" ? (
+    ) : utilityPanel ===
+      "profile" ? (
       <ProfilePanel
-        onClose={closeUtilityPanel}
+        onClose={
+          closeUtilityPanel
+        }
       />
-    ) : utilityPanel === "help" ? (
+    ) : utilityPanel ===
+      "help" ? (
       <HelpPanel
-        onClose={closeUtilityPanel}
+        onClose={
+          closeUtilityPanel
+        }
       />
     ) : selectedId ? (
       <Conversation
         key={selectedId}
-        conversationId={selectedId}
+        conversationId={
+          selectedId
+        }
         userId={userId}
         onBack={() =>
           setSelectedId(null)
@@ -225,12 +336,12 @@ export function Messenger() {
     utilityPanel !== null ||
     selectedId !== null;
 
+  /* ==========================================================================
+     Render
+     ========================================================================== */
+
   return (
     <div className="relative flex h-dvh min-h-0 w-full overflow-hidden bg-canvas">
-      {/* ========================================================
-          INVITE ERROR
-          ======================================================== */}
-
       {inviteError ? (
         <div className="absolute left-1/2 top-4 z-[100] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2">
           <Banner
@@ -242,7 +353,9 @@ export function Messenger() {
                 handledInviteRef.current =
                   null;
 
-                setInviteError(null);
+                setInviteError(
+                  null
+                );
 
                 setInviteRetry(
                   (current) =>
@@ -254,9 +367,31 @@ export function Messenger() {
         </div>
       ) : null}
 
-      {/* ========================================================
-          CONVERSATION RAIL
-          ======================================================== */}
+      {e2eeStatus === "error" &&
+      e2eeError ? (
+        <div className="absolute left-1/2 top-4 z-[99] w-[calc(100%-2rem)] max-w-xl -translate-x-1/2">
+          <Banner
+            tone="warning"
+            message={`Encryption setup needs attention. ${e2eeError}`}
+            action={{
+              label: "Retry",
+              onClick: () => {
+                e2eeAttemptRef.current =
+                  null;
+
+                setE2EEError(
+                  null
+                );
+
+                setE2EERetry(
+                  (current) =>
+                    current + 1
+                );
+              },
+            }}
+          />
+        </div>
+      ) : null}
 
       <aside
         aria-label="Conversations"
@@ -266,10 +401,6 @@ export function Messenger() {
             : "flex"
         } w-full lg:w-[22rem] lg:flex-none xl:w-[23.5rem]`}
       >
-        {/* ======================================================
-            TOP BRAND
-            ====================================================== */}
-
         <header className="shrink-0 border-b border-ink-100 bg-surface">
           <div className="flex min-h-[5rem] items-center gap-3 px-4">
             <div className="min-w-0 flex-1">
@@ -280,7 +411,8 @@ export function Messenger() {
                   Private beta
                 </span>
 
-                {totalUnread > 0 ? (
+                {totalUnread >
+                0 ? (
                   <>
                     <span
                       aria-hidden="true"
@@ -298,7 +430,9 @@ export function Messenger() {
             <button
               type="button"
               onClick={() =>
-                setNewChatOpen(true)
+                setNewChatOpen(
+                  true
+                )
               }
               aria-label="New conversation"
               title="New conversation"
@@ -312,11 +446,8 @@ export function Messenger() {
           </div>
         </header>
 
-        {/* ======================================================
-            PROFILE LOAD WARNING
-            ====================================================== */}
-
-        {profileStatus === "error" &&
+        {profileStatus ===
+          "error" &&
         profileError ? (
           <div className="shrink-0 px-4 pt-3">
             <Banner
@@ -324,38 +455,37 @@ export function Messenger() {
               message={`Your profile could not be loaded. ${profileError}`}
               action={{
                 label: "Retry",
-                onClick: reloadProfile,
+                onClick:
+                  reloadProfile,
               }}
             />
           </div>
         ) : null}
-
-        {/* ======================================================
-            SCROLLABLE CONVERSATION LIST
-            ====================================================== */}
 
         <div className="min-h-0 flex-1 overflow-hidden">
           <ConversationList
             entries={entries}
             status={status}
             error={error}
-            currentUserId={userId}
-            selectedId={selectedId}
+            currentUserId={
+              userId
+            }
+            selectedId={
+              selectedId
+            }
             onSelect={select}
             onRetry={retry}
             onStartChat={() =>
-              setNewChatOpen(true)
+              setNewChatOpen(
+                true
+              )
             }
           />
         </div>
 
-        {/* ======================================================
-            PERSISTENT ACCOUNT / UTILITY FOOTER
-            ====================================================== */}
-
         <nav
           aria-label="Account and support"
-          className="shrink-0 border-t border-ink-100 bg-surface px-3 py-3"
+          className="shrink-0 border-t border-ink-100 bg-surface px-3 pb-3 pt-3"
         >
           <div className="flex flex-col gap-1">
             <UtilityButton
@@ -441,12 +571,18 @@ export function Messenger() {
               Sign out
             </span>
           </button>
+
+          <div className="mt-2 border-t border-ink-100 pt-3">
+            <p className="text-center text-[0.625rem] leading-relaxed tracking-[0.02em] text-ink-300">
+              A product of
+              <br />
+              <span className="font-medium text-ink-400">
+                Westforge Holdings Inc.
+              </span>
+            </p>
+          </div>
         </nav>
       </aside>
-
-      {/* ========================================================
-          DETAIL PANE
-          ======================================================== */}
 
       <main
         className={`min-h-0 min-w-0 flex-1 overflow-hidden ${
@@ -458,10 +594,6 @@ export function Messenger() {
         {detailPane}
       </main>
 
-      {/* ========================================================
-          NEW CHAT
-          ======================================================== */}
-
       <NewChatDialog
         open={newChatOpen}
         onClose={() =>
@@ -471,18 +603,20 @@ export function Messenger() {
         onOpened={(
           conversationId
         ) => {
-          setNewChatOpen(false);
-          select(conversationId);
+          setNewChatOpen(
+            false
+          );
+
+          select(
+            conversationId
+          );
+
           void refresh();
         }}
       />
     </div>
   );
 }
-
-/* ==========================================================================
-   Utility navigation
-   ========================================================================== */
 
 function UtilityButton({
   label,
@@ -530,10 +664,6 @@ function UtilityButton({
     </button>
   );
 }
-
-/* ==========================================================================
-   Local utility icons
-   ========================================================================== */
 
 function SettingsIcon() {
   return (
@@ -606,10 +736,6 @@ function SignOutIcon() {
     </svg>
   );
 }
-
-/* ==========================================================================
-   Empty desktop state
-   ========================================================================== */
 
 function EmptyDetail({
   onStartChat,
